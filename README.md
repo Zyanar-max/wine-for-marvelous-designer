@@ -13,7 +13,8 @@ Fixes for running **Marvelous Designer** on Linux in **Bottles**. Install Marvel
 | 3 | Closing a window (e.g. Library) leaves a black box on the screen (Wine 11.20 on GNOME) | Turns off Wine's own window decorations; Marvelous Designer draws its own title bars anyway |
 | 4 | No menu entry, or a generic icon | Menu entry for every Marvelous Designer version in the bottle, with its own icon. If you already have one, it's kept and only routed through the launcher |
 | 5 | Starting Marvelous Designer a second time freezes Bottles | Only one Marvelous Designer per bottle at a time: a second start only shows a notification |
-| 6 | *"failed to set protection"* when a program starts (SELinux, e.g. Fedora, Rocky, RHEL) | Checks the SELinux setting and tells you the command |
+| 6 | A running Marvelous Designer shows the Bottles icon in the dock | Its own icon in the dock |
+| 7 | *"failed to set protection"* when a program starts (SELinux, e.g. Fedora, Rocky, RHEL) | Checks the SELinux setting and tells you the command |
 
 ## Requirements
 
@@ -65,6 +66,7 @@ This restores the bottle's old runner, the old `vcomp140` and window decoration 
 - `user.reg`, only on Wine 11.20 or newer: `[Software\Wine\X11 Driver]` `"Decorated"="N"`. Without it, a window that Marvelous Designer closes stays mapped on X11 and shows as a black box until you open it again.
 - `~/.local/bin/wine-for-marvelous-designer-BOTTLE`: starts Marvelous Designer with `bottles-cli`, unless one is already running in this bottle.
 - Menu entries that start Marvelous Designer from this bottle get `Exec=` pointing to the launcher (a backup is saved next to them as `*.bak-wine-for-marvelous-designer`). If there's none: `~/.local/share/applications/wine-for-marvelous-designer-BOTTLE-PROGRAM.desktop`.
+- Own icon in the dock: GNOME shows a window from the Bottles Flatpak with a menu entry's icon only if the entry's file name starts with `com.usebottles.bottles.`; otherwise you see the Bottles icon. So the menu entries get that prefix (`com.usebottles.bottles.<old name>.desktop`; a pinned dock icon stays pinned, and the uninstall gives the old names back) and a `StartupWMClass=` line with the window's class. On Wine 11.20 the class is the exe name in lower case (`marvelousdesigner_personal.exe`). Proton-based runners like soda give every window the same class, `steam_proton`, so on those the bottle gets the environment variable `SteamAppId=md-BOTTLE` (in `bottle.yml`) and the class is `steam_app_md-BOTTLE`.
 - Icons taken from the `.exe`: `~/.local/share/icons/hicolor/256x256/apps/wine-for-marvelous-designer-YEAR.png`.
 - The old values are kept in `.wine-for-marvelous-designer.json` in the bottle folder, for the uninstall.
 - SELinux is only checked, never changed.

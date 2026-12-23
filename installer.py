@@ -10,7 +10,8 @@
 #      Turning off Wine's window decorations (X11 Driver "Decorated"="N") fixes it.
 #   4. Menu entry for every Marvelous Designer version in the bottle, with its own icon.
 #   5. Only one Marvelous Designer per bottle at a time (a second launch would freeze Bottles).
-#   6. SELinux: checks the setting Wine needs ("failed to set protection" otherwise).
+#   6. A running Marvelous Designer shows its own icon in the dock, not Bottles'.
+#   7. SELinux: checks the setting Wine needs ("failed to set protection" otherwise).
 #
 # Undo: sh install.sh --uninstall
 
@@ -362,6 +363,7 @@ def install_launcher(root, bottle, bdir, programs, state):
 
     apps = os.path.join(DATA, 'applications')
     os.makedirs(apps, exist_ok=True)
+    entries = {}                         # program -> (its menu entries, its exe)
     for program, path in programs.items():
         exe = program_exe(path, bdir)
         png = exe_icon_png(exe) if os.path.isfile(exe) else None
@@ -391,6 +393,7 @@ def install_launcher(root, bottle, bdir, programs, state):
                 ok(f'menu entry {os.path.basename(p)} ({program}) now starts through the launcher')
             if os.path.exists(own):
                 os.unlink(own)
+            entries[program] = (existing, exe)
         else:
             with open(own, 'w') as f:
                 f.write(f'[Desktop Entry]\nType=Application\nName={program}\n'
@@ -398,10 +401,12 @@ def install_launcher(root, bottle, bdir, programs, state):
                         f'Icon={icon}\nCategories=Graphics;3DGraphics;\nStartupNotify=true\n'
                         'StartupWMClass=steam_proton\n')
             ok(f'menu entry "{program}" created (with its own icon)')
+            entries[program] = ([own], exe)
     subprocess.run(['gtk-update-icon-cache', '-f', '-t', os.path.join(DATA, 'icons', 'hicolor')],
                    capture_output=True)
     subprocess.run(['update-desktop-database', apps], capture_output=True)
     ok('a second Marvelous Designer can\'t be started in this bottle by accident (notification instead)')
+    return entries
 
 
 def uninstall_launcher(bottle, state):
@@ -417,6 +422,126 @@ def uninstall_launcher(bottle, state):
         os.unlink(state['launcher'])
     subprocess.run(['update-desktop-database', apps], capture_output=True)
     ok('launcher and menu entries removed (icons are kept for other bottles)')
+
+
+# ---- own icon in the dock ------------------------------------------------------------
+# GNOME shows a window under a menu entry's icon only if the entry's StartupWMClass is the window's
+# class and, for a window from the Bottles Flatpak sandbox, only if the entry's file name starts with
+# "com.usebottles.bottles." - otherwise the window counts as Bottles itself, with Bottles' icon.
+# The class: Proton-based runners (soda, GE, ...) call every window "steam_proton", or
+# "steam_app_<SteamAppId>" when that variable is set; plain Wine uses the exe name in lower case.
+
+FLATPAK_ID = 'com.usebottles.bottles'
+DOCK_WINEX11 = ('lib/wine/x86_64-unix/winex11.so', 'lib64/wine/x86_64-unix/winex11.so',
+           'files/lib/wine/x86_64-unix/winex11.so', 'files/lib64/wine/x86_64-unix/winex11.so')
+
+
+def proton_style(root, yml):
+    runner = os.path.join(root, 'runners', read_yaml_value(yml, 'Runner') or '-')
+    for f in DOCK_WINEX11:
+        try:
+            with open(os.path.join(runner, f), 'rb') as fh:
+                return b'steam_app_%s' in fh.read()
+        except OSError:
+            pass
+    return False
+
+
+def _env_block(text):
+    return re.search(r'^Environment_Variables:[ \t]*\n((?:[ \t]+\S.*\n)*)', text, re.M)
+
+
+def get_env_var(yml, key):
+    m = _env_block(open(yml, encoding='utf-8').read())
+    k = m and re.search(r'^[ \t]+%s:[ \t]*(.*)$' % re.escape(key), m.group(1), re.M)
+    return k.group(1).strip().strip('\'"') if k else None
+
+
+def set_env_var(yml, key, value):
+    """Sets (or with None removes) one of the bottle's environment variables in bottle.yml."""
+    text = open(yml, encoding='utf-8').read()
+    text = re.sub(r'^Environment_Variables:[ \t]*\{\}[ \t]*$', 'Environment_Variables:', text, count=1,
+                  flags=re.M)
+    m = _env_block(text)
+    if not m:
+        return False
+    block = re.sub(r'^[ \t]+%s:.*\n' % re.escape(key), '', m.group(1), flags=re.M)
+    if value is not None:
+        block += f'    {key}: {value}\n'
+    text = text[:m.start()] + 'Environment_Variables:' + ('\n' if block else ' {}\n') + block + text[m.end():]
+    open(yml, 'w', encoding='utf-8').write(text)
+    return True
+
+
+def window_class(root, yml, exe, app_id, state):
+    """Class of the program's windows; on a Proton-based runner it gets its own (SteamAppId)."""
+    if not proton_style(root, yml):
+        return os.path.basename(exe).lower()
+    cur = get_env_var(yml, 'SteamAppId')
+    if cur:
+        return 'steam_app_' + cur
+    if set_env_var(yml, 'SteamAppId', app_id):
+        state['steam_app_id'] = app_id
+        return 'steam_app_' + app_id
+    return 'steam_proton'
+
+
+def rename_favorite(old, new):
+    """Keeps a pinned dock icon when its menu entry gets a new file name."""
+    try:
+        r = subprocess.run(['gsettings', 'get', 'org.gnome.shell', 'favorite-apps'],
+                           capture_output=True, text=True)
+    except FileNotFoundError:
+        return
+    favs = re.findall(r"'([^']*)'", r.stdout) if r.returncode == 0 else []
+    if old not in favs:
+        return
+    out = []
+    for f in favs:
+        f = new if f == old else f
+        if f not in out:
+            out.append(f)
+    subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'favorite-apps',
+                    '[' + ', '.join("'%s'" % f for f in out) + ']'], capture_output=True)
+
+
+def apply_dock(root, yml, exe, app_id, entries, state):
+    """Gives the program its own icon in the dock instead of Bottles'. Returns the window class."""
+    wm_class = window_class(root, yml, exe, app_id, state)
+    flatpak = '/.var/app/%s/' % FLATPAK_ID in root
+    renamed = state.setdefault('renamed', {})
+    for p in entries:
+        text = open(p, encoding='utf-8').read()
+        if re.search(r'^StartupWMClass=', text, re.M):
+            text = re.sub(r'^StartupWMClass=.*$', lambda _: 'StartupWMClass=' + wm_class, text, count=1,
+                          flags=re.M)
+        else:
+            text = re.sub(r'^(Exec=.*)$', lambda m: m.group(1) + '\nStartupWMClass=' + wm_class, text,
+                          count=1, flags=re.M)
+        d, f = os.path.split(p)
+        new = os.path.join(d, FLATPAK_ID + '.' + f) if flatpak and not f.startswith(FLATPAK_ID + '.') else p
+        open(new, 'w', encoding='utf-8').write(text)
+        if new != p:
+            os.unlink(p)
+            renamed[p] = new
+            rename_favorite(f, os.path.basename(new))
+    subprocess.run(['update-desktop-database', os.path.join(DATA, 'applications')], capture_output=True)
+    return wm_class
+
+
+def undo_dock_names(state):
+    """Gives renamed menu entries their old file names back (before a re-install and on uninstall)."""
+    for old, new in state.pop('renamed', {}).items():
+        if os.path.exists(new):
+            os.replace(new, old)
+            rename_favorite(os.path.basename(new), os.path.basename(old))
+
+
+def remove_dock(yml, state):
+    undo_dock_names(state)
+    app_id = state.pop('steam_app_id', None)
+    if app_id and get_env_var(yml, 'SteamAppId') == app_id:
+        set_env_var(yml, 'SteamAppId', None)
 
 
 # ---- install / uninstall -------------------------------------------------------------
@@ -438,6 +563,7 @@ def install(root, bottle):
     yml = os.path.join(bdir, 'bottle.yml')
     state_path = os.path.join(bdir, STATE)
     state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    undo_dock_names(state)              # step 6 renames the menu entries again
     exes = find_exes(bdir)
     years = sorted({md_year(e) for e in exes if md_year(e)})
     say('Marvelous Designer in this bottle: ' + ', '.join(
@@ -503,10 +629,16 @@ def install(root, bottle):
         if not any(os.path.normcase(program_exe(p, bdir)) == os.path.normcase(e) for p in programs.values()):
             warn(f'{os.path.basename(os.path.dirname(e))} is not added as a program in Bottles, skipped.')
             warn('  In Bottles: open the bottle -> Programs -> "..." -> Add program -> ' + os.path.basename(e))
-    if programs:
-        install_launcher(root, bottle, bdir, programs, state)
+    entries = install_launcher(root, bottle, bdir, programs, state) if programs else {}
 
-    say('\n6. SELinux')
+    say('\n6. Own icon in the dock')
+    for program, (paths, exe) in entries.items():
+        wm_class = apply_dock(root, yml, exe, 'md-' + slug(bottle), paths, state)
+        ok(f'a running {program} shows its own icon, not Bottles\' (window class {wm_class})')
+    if not entries:
+        warn('no menu entry (see step 4-5), skipped')
+
+    say('\n7. SELinux')
     selinux_check()
 
     json.dump(state, open(state_path, 'w'), indent=1)
@@ -533,6 +665,7 @@ def uninstall(root, bottle):
         text = reg_set(text, X11, state['decorated'], 'Decorated')
         open(user_reg, 'w', encoding='utf-8', errors='surrogateescape').write(text)
         ok('Wine window decorations restored')
+    remove_dock(yml, state)
     uninstall_launcher(bottle, state)
     if os.path.exists(state_path):
         os.unlink(state_path)
