@@ -78,7 +78,7 @@ Visszaállítja a bottle régi runnerét, a régi `vcomp140`- és ablakkeret-be�
 | | Verzió |
 |---|---|
 | Marvelous Designer | Personal 2024.0.125 és Personal 2026.1.237, külön bottle-ökben |
-| Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
+| Bottles | 2024: 67.5 · 2026: 67.12 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | 2024: soda-11.0-10 (Wine 11.0) · 2026: Kron4ek wine-11.20-staging |
 | Bottle | Application környezet, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1 |
 | Rendszer | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) és 9.9 (kernel 5.14.0-741.37.1, csak MD 2026), SELinux enforcing |

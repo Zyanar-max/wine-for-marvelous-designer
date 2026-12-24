@@ -78,7 +78,7 @@ This restores the bottle's old runner, the old `vcomp140` and window decoration 
 | | Version |
 |---|---|
 | Marvelous Designer | Personal 2024.0.125 and Personal 2026.1.237, in separate bottles |
-| Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
+| Bottles | 2024: 67.5 · 2026: 67.12 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | 2024: soda-11.0-10 (Wine 11.0) · 2026: Kron4ek wine-11.20-staging |
 | Bottle | Application environment, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1 |
 | OS | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) and 9.9 (kernel 5.14.0-741.37.1, MD 2026 only), SELinux enforcing |
