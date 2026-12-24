@@ -20,7 +20,7 @@ Javítások ahhoz, hogy a **Marvelous Designer** Linuxon, **Bottles**-ben rendes
 
 - [Bottles](https://usebottles.com) (Flatpak vagy natív)
 - Egy bottle-be telepített Marvelous Designer (kipróbálva: Personal 2024.0 és 2026.1), programként felvéve a Bottlesben
-- X11 asztal vagy XWayland. Kipróbálva: Rocky Linux 9, GNOME, X11.
+- X11 asztal vagy XWayland. Kipróbálva: Rocky Linux 9.8 és 9.9, GNOME, X11.
 
 ### A Marvelous Designer telepítése
 
@@ -81,7 +81,7 @@ Visszaállítja a bottle régi runnerét, a régi `vcomp140`- és ablakkeret-be�
 | Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | 2024: soda-11.0-10 (Wine 11.0) · 2026: Kron4ek wine-11.20-staging |
 | Bottle | Application környezet, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1 |
-| Rendszer | Rocky Linux 9.8, kernel 5.14.0-687, SELinux enforcing |
+| Rendszer | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) és 9.9 (kernel 5.14.0-741.37.1, csak MD 2026), SELinux enforcing |
 | Asztal | GNOME 40.10, **X11** (Xorg 1.20.11) |
 | Videókártya-meghajtó | NVIDIA 580.178.04 (open kernel module) |
 

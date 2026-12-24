@@ -20,7 +20,7 @@ Fixes for running **Marvelous Designer** on Linux in **Bottles**. Install Marvel
 
 - [Bottles](https://usebottles.com) (Flatpak or native)
 - Marvelous Designer installed in a bottle (tested: Personal 2024.0 and 2026.1), added as a program in Bottles
-- An X11 desktop or XWayland. Tested on Rocky Linux 9 with GNOME on X11.
+- An X11 desktop or XWayland. Tested on Rocky Linux 9.8 and 9.9 with GNOME on X11.
 
 ### Installing Marvelous Designer
 
@@ -81,7 +81,7 @@ This restores the bottle's old runner, the old `vcomp140` and window decoration 
 | Bottles | 67.5 (Flatpak, GNOME Platform 50 runtime) |
 | Wine runner | 2024: soda-11.0-10 (Wine 11.0) · 2026: Kron4ek wine-11.20-staging |
 | Bottle | Application environment, Windows 10, DXVK 3.1.1, VKD3D-Proton 3.0.1 |
-| OS | Rocky Linux 9.8, kernel 5.14.0-687, SELinux enforcing |
+| OS | Rocky Linux 9.8 (kernel 5.14.0-687.61.1) and 9.9 (kernel 5.14.0-741.37.1, MD 2026 only), SELinux enforcing |
 | Desktop | GNOME 40.10 on **X11** (Xorg 1.20.11) |
 | GPU driver | NVIDIA 580.178.04 (open kernel module) |
 
